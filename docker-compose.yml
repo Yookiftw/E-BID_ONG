@@ -1,0 +1,56 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ebid-app:hardened
+    container_name: ebid-app
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=ebid_migas
+      - DB_USER=ebid_user
+      - DB_PASSWORD=DummyDbPassword#2026
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "3000"
+    depends_on:
+      - db
+    networks:
+      - ebid_internal
+
+  db:
+    image: postgres:16-alpine
+    container_name: ebid-db
+    user: "70:70"
+    environment:
+      - POSTGRES_DB=ebid_migas
+      - POSTGRES_USER=ebid_user
+      - POSTGRES_PASSWORD=DummyDbPassword#2026
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - ebid_internal
+
+networks:
+  ebid_internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  pgdata:

@@ -1,0 +1,6 @@
+node_modules
+.git
+.env
+lynis-*.txt
+image-scan-*.txt
+sbom.cdx.json
