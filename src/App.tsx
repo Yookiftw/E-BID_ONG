@@ -32,7 +32,8 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans text-slate-900">
-      <Navbar activeTab={activeTab} setActiveTab={(tab) => setActiveTab(tab as any)} />
+      <Navbar activeTab={activeTab} setActiveTab={(tab) => setActiveTab(tab as typeof activeTab)} />
+```[cite: 8]
       
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
         {activeTab === 'dashboard' && <DashboardPage onSelectTender={handleSelectTender} />}

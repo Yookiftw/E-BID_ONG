@@ -108,7 +108,8 @@ export const DashboardPage: React.FC<DashboardProps> = ({ onSelectTender }) => {
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+
             className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-900/50 bg-white"
           >
             <option value="default">Urutkan: Default</option>

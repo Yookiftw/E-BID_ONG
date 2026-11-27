@@ -1,0 +1,387 @@
+openapi: 3.1.0
+info:
+  title: E-Bidding Migas RESTful API
+  version: 1.0.0
+  description: >
+    Spesifikasi RESTful API Modul 8 untuk pengelolaan paket tender migas dan
+    penawaran (bids) pada proyek E-BID_ONG dengan format error RFC 9457 Problem Details.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Server pengembangan lokal E-Bidding
+security: []
+tags:
+  - name: Tenders
+    description: Operasi CRUD paket tender migas
+  - name: Bids
+    description: Operasi pembacaan penawaran vendor yang berelasi dengan tender
+
+paths:
+  /tenders:
+    get:
+      tags:
+        - Tenders
+      summary: Ambil daftar koleksi tender
+      description: Mengambil daftar paket tender dengan dukungan pagination dan filter kategori.
+      operationId: listTenders
+      parameters:
+        - name: halaman
+          in: query
+          required: false
+          description: Nomor halaman pagination (bilangan bulat >= 1).
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: batas
+          in: query
+          required: false
+          description: Jumlah item per halaman (bilangan bulat 1..50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: kategori
+          in: query
+          required: false
+          description: Filter berdasarkan kategori sektor migas.
+          schema:
+            $ref: '#/components/schemas/KategoriTender'
+      responses:
+        '200':
+          description: Daftar tender berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    post:
+      tags:
+        - Tenders
+      summary: Buat paket tender baru
+      description: Menambahkan paket tender baru dan mengembalikan header Location ke resource yang dibuat.
+      operationId: createTender
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenderCreateInput'
+      responses:
+        '201':
+          description: Paket tender berhasil dibuat.
+          headers:
+            Location:
+              description: Path relatif menuju resource tender yang baru dibuat.
+              schema:
+                type: string
+                example: /api/v1/tenders/TDR-2026-06
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tender'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+
+  /tenders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TenderId'
+    get:
+      tags:
+        - Tenders
+      summary: Ambil detail satu tender
+      description: Mengambil detail paket tender berdasarkan ID tender.
+      operationId: getTenderById
+      responses:
+        '200':
+          description: Detail tender ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tender'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags:
+        - Tenders
+      summary: Perbarui sebagian data tender
+      description: Mengubah satu atau lebih field tender secara parsial; menolak body kosong.
+      operationId: updateTender
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenderPatchInput'
+      responses:
+        '200':
+          description: Data tender berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tender'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+
+    delete:
+      tags:
+        - Tenders
+      summary: Hapus paket tender
+      description: Menghapus paket tender jika belum memiliki penawaran (bids) berelasi.
+      operationId: deleteTender
+      responses:
+        '204':
+          description: Paket tender berhasil dihapus tanpa konten body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /tenders/{id}/bids:
+    parameters:
+      - $ref: '#/components/parameters/TenderId'
+    get:
+      tags:
+        - Bids
+      summary: Ambil daftar penawaran pada tender
+      description: Mengambil seluruh data penawaran (bids) terenkripsi yang berelasi dengan tender tertentu.
+      operationId: listTenderBids
+      responses:
+        '200':
+          description: Daftar penawaran berelasi berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    TenderId:
+      name: id
+      in: path
+      required: true
+      description: Identifier unik paket tender berpola TDR-YYYY-NN.
+      schema:
+        type: string
+        pattern: '^TDR-\d{4}-\d{2,}$'
+      example: TDR-2026-01
+
+  schemas:
+    KategoriTender:
+      type: string
+      enum:
+        - hulu
+        - hilir
+        - logistik
+        - energi
+
+    StatusTender:
+      type: string
+      enum:
+        - OPEN
+        - CLOSED
+
+    Tender:
+      type: object
+      required:
+        - id
+        - judul
+        - kategori
+        - hps
+        - status
+      properties:
+        id:
+          type: string
+          example: TDR-2026-01
+        judul:
+          type: string
+          example: Pengadaan Pipa Subsea Blok Natuna
+        kategori:
+          $ref: '#/components/schemas/KategoriTender'
+        hps:
+          type: number
+          example: 15000000000
+        status:
+          $ref: '#/components/schemas/StatusTender'
+
+    TenderCreateInput:
+      type: object
+      required:
+        - judul
+        - kategori
+        - hps
+      properties:
+        judul:
+          type: string
+          minLength: 5
+          example: Pengadaan Turbin Gas Offshore
+        kategori:
+          $ref: '#/components/schemas/KategoriTender'
+        hps:
+          type: number
+          exclusiveMinimum: 0
+          example: 9500000000
+        status:
+          $ref: '#/components/schemas/StatusTender'
+
+    TenderPatchInput:
+      type: object
+      minProperties: 1
+      properties:
+        judul:
+          type: string
+          minLength: 5
+        kategori:
+          $ref: '#/components/schemas/KategoriTender'
+        hps:
+          type: number
+          exclusiveMinimum: 0
+        status:
+          $ref: '#/components/schemas/StatusTender'
+
+    PaginationMeta:
+      type: object
+      required:
+        - halaman
+        - batas
+        - total
+      properties:
+        halaman:
+          type: integer
+          example: 1
+        batas:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 5
+
+    TenderListResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tender'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Bid:
+      type: object
+      required:
+        - tenderId
+        - ownerId
+        - company
+        - ciphertext
+      properties:
+        tenderId:
+          type: string
+          example: TDR-2026-01
+        ownerId:
+          type: string
+          example: vendor_a
+        company:
+          type: string
+          example: PT Energi Nusantara
+        ciphertext:
+          type: string
+          example: 9f8e7d6c5b4a...encrypted
+
+    BidListResponse:
+      type: object
+      required:
+        - tenderId
+        - judul
+        - data
+        - total
+      properties:
+        tenderId:
+          type: string
+          example: TDR-2026-01
+        judul:
+          type: string
+          example: Pengadaan Pipa Subsea Blok Natuna
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bid'
+        total:
+          type: integer
+          example: 2
+
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://httpstatuses.com/400
+        title:
+          type: string
+          example: Bad Request
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: Parameter kueri tidak valid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    BadRequest:
+      description: Permintaan tidak valid (parameter kueri, ID, atau JSON rusak).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Resource tidak ditemukan.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Terjadi konflik data atau ketergantungan relasi.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    UnprocessableContent:
+      description: Struktur JSON benar tetapi isi field melanggar aturan validasi.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
